@@ -1,0 +1,100 @@
+"use client";
+import React, { useEffect, useState } from "react";
+import toast from "react-hot-toast";
+import { useAppContext } from "@/context/AppContext";
+import Image from "next/image";
+import Title from "@/components/Title";
+import axios from "axios";
+import Spinner from "@/components/Spinner";
+
+function MyOrders() {
+  const { currency, user, getToken } = useAppContext();
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const fetchOrders = async () => {
+    try {
+      const token = await getToken();
+
+      const { data } = await axios.post("/api/order/list", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (data.success) {
+        setOrders(data.orders);
+        setLoading(false);
+      } else {
+        toast.error(data.message);
+      }
+    } catch (error) {
+      toast.error(error.message);
+    }
+  };
+
+  useEffect(() => {
+    if (user) {
+      fetchOrders();
+    }
+  }, [user]);
+
+  return loading ? (
+    <Spinner />
+  ) : (
+    <div className="max-padd-container py-28">
+      <div className="space-y-4">
+        <Title title1={"Orders"} title2={"List"} titleStyles={"pb-10"} />
+        {orders.map((order, index) => (
+          <div
+            key={index}
+            className="flex flex-col gap-5 p-3 w-full rounded-md text-gray-800 bg-white"
+          >
+            <div className="flex flex-col md:flex-row gap-6">
+              {order.items.map((item, idx) => (
+                <div key={idx} className="flex gap-5 max-w-64">
+                  <Image
+                    src={item.product.images[0]}
+                    height={111}
+                    width={111}
+                    alt="orderItem"
+                    className="h-14 w-14 object-cover rounded-md"
+                  />
+                  <div className="flex flex-col justify-center">
+                    <p className="font-medium">
+                      {item.product.name}{" "}
+                      <span
+                        className={`${item.quantity < 1 ? "hidden" : "text-destructive font-bold"}`}
+                      >
+                        x {item.quantity}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 border-t border-slate-900/10 pt-2">
+              <div className="flex flex-col text-sm">
+                <p>Method: {order.paymentType}</p>
+                <p>Date: {new Date(order.date).toLocaleDateString()}</p>
+                <p>Payment: {order.isPaid ? "Paid" : "Pending"}</p>
+              </div>
+
+              <p className="my-auto">
+                SubTotal: {currency}
+                {order.amount.toFixed(2)}
+              </p>
+              <div className="text-sm">
+                <p className="font-medium mb-1">{order.address.completeName}</p>
+                <p className="font-medium mb-1">
+                  {order.address.streetAddress}, {order.address.city},{" "}
+                  {order.address.state}, {order.address.country}
+                </p>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default MyOrders;
